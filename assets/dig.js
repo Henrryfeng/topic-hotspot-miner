@@ -103,7 +103,7 @@
       '<div class="dg-spark">' + sparkBox(r.candles, ev) + '</div>' +
       '<div class="dg-kpis">' +
         '<div><b class="' + (s.ret >= 0 ? 'up' : 'down') + '">' + fmtPct(s.ret) + '</b><span>区间涨跌</span></div>' +
-        '<div><b>' + ev.events.length + '</b><span>量价事件</span></div>' +
+        '<div><b>' + s.events + '</b><span>量价事件</span></div>' +
         '<div><b>' + s.maxDD.toFixed(1) + '%</b><span>最大回撤</span></div>' +
         '<div><b>' + s.volSpikes + '</b><span>放量次数</span></div>' +
       '</div>' +
@@ -173,7 +173,7 @@
           st.results.push(r);
           done++;
           progress(done / list.length * 92, '已完成 ' + done + '/' + list.length + '：' + b.name);
-          if (TR.scan) TR.scan.log('挖掘 ' + b.name + ' · ' + ev.events.length + ' 个量价事件 · 阶段 ' + ev.stats.stage, 'ok');
+          if (TR.scan) TR.scan.log('挖掘 ' + b.name + ' · ' + ev.stats.events + ' 个量价事件 · 阶段 ' + ev.stats.stage, 'ok');
           updateCard(r);
         }).catch(function () {
           done++;
@@ -276,8 +276,8 @@
     if (btn) { btn.disabled = true; btn.textContent = '生成中…'; }
     var evCount = {}, trades = 0;
     st.results.forEach(function (r) {
-      r.ev.events.forEach(function (e) { evCount[e.type] = (evCount[e.type] || 0) + 1; });
-      trades += r.ev.events.length;
+      r.ev.allEvents.forEach(function (e) { evCount[e.type] = (evCount[e.type] || 0) + 1; });
+      trades += r.ev.allEvents.length;
     });
     var avgRet = st.results.reduce(function (a, r) { return a + r.ev.stats.ret; }, 0) / st.results.length;
     TR.ai.strategies({

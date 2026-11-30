@@ -416,11 +416,68 @@ body.no-motion .panel-mask,body.no-motion .panel-box{animation:none}
 /* toast */
 .toast{
   position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,10px);
-  z-index:100;font-size:11px;padding:8px 14px;border-radius:999px;
+  z-index:150;font-size:11px;padding:8px 14px;border-radius:999px;
   background:rgba(10,16,30,.95);border:1px solid rgba(0,229,255,.28);color:var(--text2);
   opacity:0;pointer-events:none;transition:.25s;max-width:86vw;text-align:center;
 }
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* QQ 群弹窗（首次打开居中弹出） */
+.qq-mask{
+  position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:18px;
+  background:rgba(3,6,14,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s;
+}
+.qq-mask.on{opacity:1;visibility:visible}
+.qq-pop{
+  position:relative;width:302px;max-width:100%;padding:17px 17px 15px;border-radius:18px;overflow:hidden;
+  background:linear-gradient(160deg,rgba(17,25,46,.98),rgba(8,12,24,.98));
+  border:1px solid rgba(0,229,255,.3);
+  box-shadow:0 26px 60px rgba(0,0,0,.66),0 0 30px rgba(0,229,255,.14);
+  transform:translateY(14px) scale(.95);transition:transform .42s cubic-bezier(.2,.9,.3,1.15);
+}
+.qq-mask.on .qq-pop{transform:none}
+.qq-pop::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(170px 90px at 100% 0,rgba(0,229,255,.18),transparent 72%);
+}
+.qq-pop .qp-x{
+  position:absolute;top:10px;right:10px;z-index:2;width:22px;height:22px;border-radius:7px;
+  display:grid;place-items:center;font-size:15px;line-height:1;color:var(--dim);
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);
+}
+.qq-pop .qp-x:hover{color:var(--text);border-color:rgba(0,229,255,.3)}
+.qq-pop .qp-top{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text);letter-spacing:.6px}
+.qq-pop .qp-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 9px var(--cyan);animation:qpBlink 1.8s ease-in-out infinite;
+}
+@keyframes qpBlink{0%,100%{opacity:1}50%{opacity:.32}}
+.qq-pop .qp-sub{margin:5px 0 12px;font-size:10px;color:var(--dim);letter-spacing:.3px}
+.qq-pop .qp-item{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:11px;margin-bottom:8px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);
+}
+.qq-pop .qp-item:last-child{margin-bottom:0}
+.qq-pop .qp-tag{
+  flex:none;min-width:28px;font-family:inherit;font-size:9.5px;font-weight:600;letter-spacing:.3px;
+  color:var(--cyan);opacity:.85;
+}
+.qq-pop .qp-num{
+  flex:1;font-family:var(--num);font-size:19px;font-weight:700;letter-spacing:1.6px;
+  color:var(--gold);cursor:pointer;user-select:all;text-shadow:0 0 16px rgba(255,215,106,.26);
+}
+.qq-pop .qp-num:hover{color:#fff}
+.qq-pop .qp-btn{
+  flex:none;height:27px;padding:0 12px;border-radius:8px;font-size:11px;font-weight:600;color:#02121a;
+  background:linear-gradient(100deg,var(--cyan),var(--violet));box-shadow:0 5px 16px rgba(0,229,255,.22);
+}
+.qq-pop .qp-btn:active{transform:translateY(1px)}
+@media (max-width:420px){
+  .qq-pop{width:100%;padding:15px}
+  .qq-pop .qp-num{font-size:17px}
+  .qq-pop .qp-btn{padding:0 10px}
+}
 
 /* ---------- K线 / 自定义设置 / 动效 ---------- */
 .chart-200{height:200px;width:100%}
@@ -1174,9 +1231,9 @@ body.no-motion .fz-card{animation:none}
       <div class="th-chips" id="thChips"></div>
       <div class="th-stage">
         <div class="th-kpis" id="thKpis">
-          <div><b id="thRet">--</b><span>区间涨跌</span></div>
-          <div><b id="thEvN">--</b><span>量价事件</span></div>
-          <div><b id="thMaxD">--</b><span>最大单日</span></div>
+          <div><b id="thRet">--</b><span title="从回放起点累计至当前 K 线，随回放进度变化">区间涨跌(至当前)</span></div>
+          <div><b id="thEvN">--</b><span title="回放起点至当前 K 线之间已识别的量价事件数">量价事件(至当前)</span></div>
+          <div><b id="thMaxD">--</b><span title="回放起点至当前 K 线之间单日涨跌幅的最大绝对值">最大单日(至当前)</span></div>
           <div><b id="thStage">--</b><span>当前阶段</span></div>
         </div>
         <div id="thChart" class="chart-stage"><div class="k-load">K线载入中…</div></div>
@@ -1385,20 +1442,91 @@ body.no-motion .fz-card{animation:none}
 </div>
 <div class="toast" id="toast"></div>
 
+<div class="qq-mask" id="qqMask" aria-hidden="true">
+  <div class="qq-pop" id="qqPop" role="dialog" aria-modal="true" aria-label="量化交流群">
+    <button class="qp-x" id="qqPopX" aria-label="关闭">×</button>
+    <div class="qp-top"><span class="qp-dot"></span>量化交流群</div>
+    <div class="qp-sub">QQ 群号复制后加群，QQ 号复制后加好友</div>
+    <div class="qp-item"><span class="qp-tag">QQ群</span><b class="qp-num" data-num="436722844" data-kind="QQ 群号">436722844</b><button class="qp-btn">复制</button></div>
+    <div class="qp-item"><span class="qp-tag">QQ号</span><b class="qp-num" data-num="207442662" data-kind="QQ 号">207442662</b><button class="qp-btn">复制</button></div>
+  </div>
+</div>
+
 <script src="assets/echarts.min.js"></script>
-<script src="assets/thsmap.js?v=1143"></script>
-<script src="assets/data.js?v=1143"></script>
-<script src="assets/events.js?v=1143"></script>
-<script src="assets/strategy.js?v=1143"></script>
-<script src="assets/ai.js?v=1143"></script>
-<script src="assets/charts.js?v=1143"></script>
-<script src="assets/render.js?v=1143"></script>
-<script src="assets/views.js?v=1143"></script>
-<script src="assets/theater.js?v=1143"></script>
-<script src="assets/dig.js?v=1143"></script>
-<script src="assets/setup.js?v=1143"></script>
-<script src="assets/scan.js?v=1143"></script>
-<script src="assets/feed.js?v=1143"></script>
-<script src="app.js?v=1143"></script>
+<script src="assets/thsmap.js?v=1144"></script>
+<script src="assets/data.js?v=1144"></script>
+<script src="assets/events.js?v=1144"></script>
+<script src="assets/strategy.js?v=1144"></script>
+<script src="assets/ai.js?v=1144"></script>
+<script src="assets/charts.js?v=1144"></script>
+<script src="assets/render.js?v=1144"></script>
+<script src="assets/views.js?v=1144"></script>
+<script src="assets/theater.js?v=1144"></script>
+<script src="assets/dig.js?v=1144"></script>
+<script src="assets/setup.js?v=1144"></script>
+<script src="assets/scan.js?v=1144"></script>
+<script src="assets/feed.js?v=1144"></script>
+<script src="app.js?v=1144"></script>
+<script>
+/* QQ 群弹窗：仅首次打开时居中弹出 */
+(function () {
+  var mask = document.getElementById('qqMask');
+  if (!mask) return;
+  var KEY = 'qq_pop_seen_v1';
+
+  function copied(t, kind) {
+    if (window.TR && TR.render && TR.render.toast) TR.render.toast(kind + '已复制：' + t);
+  }
+  function copy(t, kind) {
+    kind = kind || '号码';
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.top = '-999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      copied(t, kind);
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(t).then(function () { copied(t, kind); }, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  }
+  function close() {
+    mask.classList.remove('on');
+    mask.setAttribute('aria-hidden', 'true');
+    try { localStorage.setItem(KEY, '1'); } catch (e) {}
+    setTimeout(function () { mask.style.display = 'none'; }, 340);
+  }
+  function show() {
+    mask.style.display = 'grid';
+    mask.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { mask.classList.add('on'); });
+    });
+  }
+
+  mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+  document.getElementById('qqPopX').onclick = close;
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && mask.classList.contains('on')) close();
+  });
+
+  [].slice.call(mask.querySelectorAll('.qp-item')).forEach(function (row) {
+    var el = row.querySelector('.qp-num');
+    var num = el.getAttribute('data-num');
+    var kind = el.getAttribute('data-kind') || '号码';
+    el.onclick = function () { copy(num, kind); };
+    row.querySelector('.qp-btn').onclick = function () { copy(num, kind); };
+  });
+
+  var seen = false;
+  try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
+  if (!seen) setTimeout(show, 700);
+})();
+</script>
 </body>
 </html>

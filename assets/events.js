@@ -143,8 +143,9 @@
     out.lines = lines;
     out.summary = lines[0] + ' ' + (tail ? '最近事件：' + shortDate(tail.d) + ' ' + tail.tag + '（' + tail.note + '）。' : '');
     out.stageAt = function (idx) { return stages[Math.max(0, Math.min(n - 1, idx))] || '蓄势'; };
+    /* 必须基于完整序列：out.events 只保留最近 14 个，用它统计会让回放前半程一直是 0 */
     out.eventsBefore = function (idx) {
-      return out.events.filter(function (e) { return e.i <= idx; });
+      return out.allEvents.filter(function (e) { return e.i <= idx; });
     };
     return out;
   }

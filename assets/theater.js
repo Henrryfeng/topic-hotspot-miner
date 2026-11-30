@@ -41,6 +41,12 @@
     }).join('');
   }
 
+  /* 回放窗口内已推进到的量价事件：与「区间涨跌」同一口径（从回放起点算起） */
+  function windowEvents(cursor) {
+    if (!st.ev) return [];
+    return st.ev.eventsBefore(cursor).filter(function (e) { return e.i >= st.from; });
+  }
+
   function kpis(cursor) {
     if (!st.ev) return;
     var arr = st.ev.candles;
@@ -48,7 +54,7 @@
     var ret = (cur - base) / base * 100;
     var maxDay = 0;
     for (var i = st.from + 1; i <= cursor; i++) maxDay = Math.max(maxDay, Math.abs((arr[i].c - arr[i - 1].c) / arr[i - 1].c * 100));
-    var evs = st.ev.eventsBefore(cursor).length;
+    var evs = windowEvents(cursor).length;
     var stage = st.ev.stageAt(cursor);
     var retEl = $('thRet'), evEl = $('thEvN'), mdEl = $('thMaxD'), stEl = $('thStage');
     if (retEl) {
@@ -62,7 +68,7 @@
 
   function narrate(cursor) {
     if (!st.ev) return;
-    var evs = st.ev.eventsBefore(cursor);
+    var evs = windowEvents(cursor);
     var last = evs[evs.length - 1];
     var textEl = $('thNarrText'), tagEl = $('thNarrTag');
     if (!textEl) return;
@@ -90,7 +96,8 @@
 
   function revealedMarkers(cursor) {
     if (!st.ev) return [];
-    return st.ev.eventsBefore(cursor).map(function (e) {
+    /* 只标注当前可见窗口内的事件，避免把整段历史事件都丢给 ECharts */
+    return windowEvents(cursor).filter(function (e) { return e.i >= cursor - SPAN + 1; }).map(function (e) {
       var d = String(st.candles[e.i].d || '');
       return {
         name: e.tag,
@@ -153,7 +160,7 @@
     kpis(cursor);
     narrate(cursor);
     if (TR.scan) {
-      var evs = st.ev.eventsBefore(cursor);
+      var evs = windowEvents(cursor);
       if (evs.length !== st.dmN) {
         st.dmN = evs.length;
         TR.scan.dm(evs.slice(-6).map(function (e) {

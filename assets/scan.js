@@ -56,7 +56,8 @@
     host.scrollLeft = host.scrollWidth;
     wireN += 1;
     var cnt = $('wireCount');
-    if (cnt) cnt.textContent = wireN + ' 条';
+    /* 统计的是终端日志行数（含系统状态与消息），与消息矩阵的 A/B/C 条数不是同一口径 */
+    if (cnt) cnt.textContent = wireN + ' 行';
   }
 
   /* ---------- AI 思考流 ---------- */
@@ -125,7 +126,8 @@
     }
     lines.push({ t: '情绪', x: s.n + ' 个概念 ' + s.upRatio + '% 上涨 · 均涨 ' +
       (s.avg >= 0 ? '+' : '') + s.avg + '% · 温度 ' + s.temp });
-    lines.push({ t: '消息', x: 'A级 ' + s.msgs.A + ' 条 / B级 ' + s.msgs.B + ' 条 · 优质积木 ' + s.pool + ' 块' });
+    lines.push({ t: '消息', x: 'A级 ' + s.msgs.A + ' / B级 ' + s.msgs.B + ' / C级 ' + s.msgs.C +
+      ' 条 · 共 ' + (s.msgs.A + s.msgs.B + s.msgs.C) + ' 条 · 优质积木 ' + s.pool + ' 块' });
     if (s.hitTop) lines.push({ t: '共振', x: s.hitTop + ' 消息密度最高 · 优先回看其量价' });
     if (s.seeds) lines.push({ t: '埋伏', x: s.seeds + ' 个板块待引爆 · 关注放量启动' });
     if (s.riskN) lines.push({ t: '风险', x: s.riskN + ' 个板块高位 · 高潮后防回落' });
