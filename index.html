@@ -480,6 +480,11 @@ body.no-motion .panel-mask,body.no-motion .panel-box{animation:none}
   background:linear-gradient(100deg,var(--cyan),var(--violet));box-shadow:0 6px 18px rgba(0,229,255,.22);
 }
 .qq-pop .qp-ok:active{transform:translateY(1px)}
+.qq-pop .qp-links{display:flex;flex-direction:column;gap:7px;margin:2px 0 10px}
+.qq-pop .qp-link{display:flex;align-items:center;justify-content:center;gap:5px;height:34px;border-radius:9px;font-size:11.5px;font-weight:700;letter-spacing:.4px;text-decoration:none;transition:transform .18s,box-shadow .18s}
+.qq-pop .qp-link.primary{color:#fff;background:linear-gradient(100deg,#12b7f5,#0a84ff);box-shadow:0 6px 16px rgba(18,183,245,.3)}
+.qq-pop .qp-link.ghost{color:var(--text2);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12)}
+.qq-pop .qp-link:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(18,183,245,.35)}
 .qq-pop .qp-risk{margin-top:9px;text-align:center;font-size:8.5px;line-height:1.65;color:var(--dim)}
 .dq-wxfloat{
   position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:120;
@@ -1464,6 +1469,10 @@ body.no-motion .fz-card{animation:none}
     <div class="qp-top"><span class="qp-dot"></span>专业机构量化交流</div>
     <div class="qp-sub">题材热度 × 差额挖掘 · 纯前端演示，代码开源可查</div>
     <div class="qp-qr"><img src="assets/wechat-qr.png" alt="QQ群二维码"><span class="qp-qrtip">QQ扫码 · WGG股票量化VIP群</span></div>
+    <div class="qp-links">
+      <a class="qp-link primary" href="https://quant-license-d8gfwz43a3904a644-1325780668.tcloudbaseapp.com/survey/" target="_blank" rel="noopener">问卷答题 · 领云开量化体验卡 →</a>
+      <a class="qp-link ghost" href="https://quant-license-d8gfwz43a3904a644-1325780668.tcloudbaseapp.com/survey/kb/index.html" target="_blank" rel="noopener">官方网站 · 了解更多</a>
+    </div>
     <div class="qp-hook"><b>想体验专业机构量化？</b><span>扫码交流，免费体验专业机构量化。</span></div>
     <div class="qp-trust">
       <div><b>✓</b><span>开源代码可查，回测过程可复现</span></div>
