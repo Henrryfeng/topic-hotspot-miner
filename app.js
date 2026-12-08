@@ -24,7 +24,7 @@
     if (TR.setup) TR.setup.init();
     load();
     state.timer = setInterval(function () {
-      if (document.hidden || state.loading) return;
+      if (document.hidden || state.loading || !TR.marketOpen?.()) return;
       load(true);
     }, 60000);
   }
@@ -76,15 +76,15 @@
       progress(100, '完成');
       renderAll();
       if (TR.scan) {
-        TR.scan.log('行情就绪 · ' + state.boards.length + ' 个概念板块 · ' + (res.live ? '实时接口' : '示例快照'), 'ok');
+        TR.scan.log('行情就绪 · ' + state.boards.length + (TR.kind==='industry'?' 个行业板块 · ':' 个概念板块 · ') + TR.quoteMeta.status, 'ok');
         TR.scan.log('量价特征与题材热度已更新，进入实时扫描…', 'ai');
       }
-      if (!res.live) TR.render.toast('实时接口不可用，已切换为示例快照');
+
     }).catch(function () {
       state.loading = false;
       progress(100, '失败');
       var wrap = $('themeList');
-      if (wrap) wrap.innerHTML = '<div class="empty err-box"><b>行情加载失败</b><br/>请检查网络后点击右上角刷新重试。</div>';
+      if (wrap && !state.boards.length) wrap.innerHTML = '<div class="empty err-box"><b>行情加载失败</b><br/>请检查网络后点击右上角刷新重试。</div>';
       if ($('listMeta')) $('listMeta').textContent = '加载失败';
       TR.render.toast('行情加载失败');
     }).then(function () {
@@ -92,6 +92,7 @@
     });
   }
 
+  TR.reload = load;
   function renderAll() {
     TR.render.indices(state.indices);
     TR.render.hero(state.boards, state.live);
@@ -113,13 +114,16 @@
     var stamp = $('stamp');
     if (stamp) stamp.textContent = (state.live ? '更新 ' : '示例 ') + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
     var dot = $('liveDot'), txt = $('liveText');
+    var newest = state.live && state.boards.reduce(function (t, b) { return Math.max(t, b.quoteTime || 0); }, 0);
+    if (stamp && newest) stamp.textContent = '行情 ' + new Date(newest * 1000).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai', hour12:false});
     if (dot) dot.classList.toggle('off', !state.live);
-    if (txt) txt.textContent = state.live ? 'LIVE · 60S' : 'DEMO 快照';
+    if (txt) txt.textContent = state.live ? (TR.quoteMeta?.status || '')+' · '+(TR.marketOpen?.() ? '60秒刷新' : '休市') : '等待行情';
   }
 
   function filtered() {
     var q = state.query.trim().toLowerCase();
     var list = state.boards.filter(function (b) {
+      if (TR.includeBoard && !TR.includeBoard(b.name)) return false;
       if (state.filter !== 'all' && b.phase !== state.filter) return false;
       if (!q) return true;
       return b.name.toLowerCase().indexOf(q) >= 0 || b.code.toLowerCase().indexOf(q) >= 0;
@@ -137,54 +141,8 @@
     if (state.loading) return;
     var list = filtered();
     TR.render.list(list, false, state.sort);
-    observeSparks();
-    if (state.live) list.slice(0, 4).forEach(function (b) { queueSpark(b.code); });
-  }
 
-  var sparkQueue = [], sparkActive = 0, sparkObserver = null;
 
-  function queueSpark(code) {
-    var b = state.boards.filter(function (x) { return x.code === code; })[0];
-    if (!b || b.trend || b._sparkPending) return;
-    b._sparkPending = true;
-    sparkQueue.push(b);
-    pumpSpark();
-  }
-
-  function pumpSpark() {
-    while (sparkActive < 3 && sparkQueue.length) {
-      var b = sparkQueue.shift();
-      sparkActive++;
-      TR.data.fetchTrend(b.code).then(function (closes) {
-        b.trend = closes;
-        TR.render.updateSpark(b.code, closes);
-      }).catch(function () {}).then(function () {
-        b._sparkPending = false;
-        sparkActive--;
-        pumpSpark();
-      });
-    }
-  }
-
-  function observeSparks() {
-    if (!state.live) return;
-    var nodes = Array.prototype.slice.call(document.querySelectorAll('.spark[data-spark]'))
-      .filter(function (el) { return !el.querySelector('svg'); });
-    if (!nodes.length) return;
-    if (!('IntersectionObserver' in window)) {
-      nodes.slice(0, 10).forEach(function (el) { queueSpark(el.dataset.spark); });
-      return;
-    }
-    if (!sparkObserver) {
-      sparkObserver = new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          sparkObserver.unobserve(en.target);
-          queueSpark(en.target.dataset.spark);
-        });
-      }, { rootMargin: '160px 0px' });
-    }
-    nodes.forEach(function (el) { sparkObserver.observe(el); });
   }
 
   function drawScatter() {
@@ -210,6 +168,7 @@
   function secOf(kind) { return $('view' + kind.charAt(0).toUpperCase() + kind.slice(1)); }
 
   function openPanel(kind) {
+    if (kind === "feed") { closePanel(); location.hash = "news"; return; }
     var meta = PANELS[kind];
     var mask = $('panelMask'), body = $('panelBody'), sec = secOf(kind);
     if (!meta || !mask || !body || !sec) return;

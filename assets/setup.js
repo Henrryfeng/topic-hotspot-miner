@@ -20,9 +20,8 @@
     return '<div class="d-sec"><h4>DeepSeek<span id="aiState">' + (s.configured ? '已配置 · ' + s.model : '未配置') + '</span></h4>' +
       '<div class="cfg-field"><label>API Key</label><input id="aiKey" type="password" autocomplete="off" placeholder="sk-..." value="' + (ai.cfg.key ? '••••••••' : '') + '"></div>' +
       '<div class="cfg-field"><label>模型</label><input id="aiModel" type="text" autocomplete="off" placeholder="deepseek-chat" value="' + (ai.cfg.model || '') + '"></div>' +
-      '<div class="cfg-field"><label>接口地址</label><input id="aiBase" type="text" autocomplete="off" placeholder="https://api.deepseek.com" value="' + (ai.cfg.base || '') + '"></div>' +
       '<div class="cfg-btns"><button class="reset-btn" id="aiSave">保存</button><button class="reset-btn" id="aiTest">测试连接</button><button class="reset-btn" id="aiClear">清除</button></div>' +
-      '<p class="note">Key 仅保存在本机浏览器；若浏览器直连被跨域拦截，可填写自建代理地址（形如 https://你的域名/chat/completions）。</p></div>' +
+      '<p class="note">通过本机后端连接 DeepSeek。优先使用环境变量，也可在此保存浏览器 Key。</p></div>' +
       '<div class="d-sec"><h4>挖掘与榜单<span>默认最多 10 条</span></h4>' +
       '<div class="ctl-top"><span>一键挖掘数量</span><b>' + (c.digN || 8) + ' 个</b></div>' +
       segRow('digN', [[5, '5 个'], [8, '8 个'], [10, '10 个']], c.digN) +
@@ -33,7 +32,7 @@
 
   function bind(sheet) {
     if (!sheet) return;
-    var keyEl = $('aiKey'), modelEl = $('aiModel'), baseEl = $('aiBase');
+    var keyEl = $('aiKey'), modelEl = $('aiModel');
     var saveBtn = $('aiSave'), testBtn = $('aiTest'), clearBtn = $('aiClear'), state = $('aiState');
     function readKey() {
       var v = keyEl ? String(keyEl.value || '').trim() : '';
@@ -42,14 +41,14 @@
     }
     function flash(t) { if (state) state.textContent = t; }
     if (saveBtn) saveBtn.addEventListener('click', function () {
-      TR.ai.save({ key: readKey(), model: String(modelEl.value || '').trim() || 'deepseek-chat', base: String(baseEl.value || '').trim() || 'https://api.deepseek.com' });
+      TR.ai.save({ key: readKey(), model: String(modelEl.value || '').trim() || 'deepseek-chat', base: 'https://api.deepseek.com' });
       if (keyEl) { keyEl.value = TR.ai.cfg.key ? '••••••••' : ''; }
       flash(TR.ai.hasKey() ? '已保存 · ' + TR.ai.cfg.model : '未配置');
       toast('DeepSeek 配置已保存');
       refreshBadge();
     });
     if (testBtn) testBtn.addEventListener('click', function () {
-      TR.ai.save({ key: readKey(), model: String(modelEl.value || '').trim() || 'deepseek-chat', base: String(baseEl.value || '').trim() || 'https://api.deepseek.com' });
+      TR.ai.save({ key: readKey(), model: String(modelEl.value || '').trim() || 'deepseek-chat', base: 'https://api.deepseek.com' });
       flash('测试中…');
       TR.ai.test().then(function (t) { flash('连接正常 · ' + TR.ai.cfg.model); toast('连接正常：' + String(t).slice(0, 12)); })
         .catch(function (e) { flash('失败：' + e.message); toast(e.message); });
@@ -93,7 +92,7 @@
     var el = $('aiBadge');
     if (!el) return;
     var s = TR.ai.status();
-    el.textContent = s.configured ? 'AI 已连接 · ' + s.model : 'AI 未配置';
+    el.textContent = s.configured ? 'AI 已配置 · ' + s.model : 'AI 未配置';
     el.classList.toggle('on', s.configured);
   }
 

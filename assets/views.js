@@ -233,7 +233,7 @@
       '</div>' +
       '<div class="panel"><h3>发酵事件与策略回测口径</h3>' +
       '<div class="method-step"><div class="n">E</div><div class="tx">剧场与挖掘页使用的是板块<b>日线</b>（同花顺概念板块行情），由收盘价、最高/最低价与成交量的关系识别放量启动、跳空高开、阶段新高、加速拉升、情绪高潮、放量滞涨、跌破 20 日线、缩量回踩、退潮九类量价事件，并把窗口划分为「蓄势 → 启动 → 加速 → 高潮 → 退潮」。</div></div>' +
-      '<div class="method-step"><div class="n">F</div><div class="tx">事件只来自量价，不含新闻、政策、公告与个股信息；AI 解读同样被约束为只能引用这些量价事件，不得编造消息面。</div></div>' +
+      '<div class="method-step"><div class="n">F</div><div class="tx">事件只来自量价，不含新闻、政策、公告与个股信息；AI 解读可另行引用有来源的妙想资料与财联社电报。</div></div>' +
       '<div class="method-step"><div class="n">G</div><div class="tx">策略回测按<b>收盘入场</b>：当日满足入场条件则按收盘价建仓，持有期内盘中止损/止盈优先触发，否则到期按收盘价离场。样本为所选题材池内的全部历史信号，胜率与均值只描述历史，不代表未来。</div></div>' +
       '<div class="method-step"><div class="n">H</div><div class="tx">自动保留按「均值 × 胜率 × 样本权重 + 回撤惩罚」打分，只保留样本数达标且均值为正的策略；不达标时宁可不保留。</div></div>' +
       '</div>' +
@@ -243,7 +243,7 @@
       '<div class="method-step"><div class="n">C</div><div class="tx">分位打分在极端行情（板块数量骤减、数据缺失）时会失真，此时应降低权重、人工复核。</div></div>' +
       '<div class="method-step"><div class="n">D</div><div class="tx">本工具输出的是「关注优先级」而非买卖指令，不构成投资建议。</div></div>' +
       '</div>' +
-      '<p class="disc">数据源：东方财富公开行情接口。离线时自动切换为示例快照，仅用于展示交互，不代表真实行情。</p>';
+      '<p class="disc">数据源：东方财富公开行情接口。接口失败时展示最近成功缓存及数据时间；没有缓存的指标标记为暂不可用。</p>';
   }
 
   global.TR.views = { validation: validation, method: method };

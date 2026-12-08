@@ -22,18 +22,12 @@
     return CFG;
   }
   function clear() { CFG.key = ''; save(); }
-  function hasKey() { return !!String(CFG.key || '').trim(); }
+  function hasKey() { return !!TR.serverAI || !!String(CFG.key || '').trim(); }
   function status() {
     return { configured: hasKey(), model: CFG.model, base: CFG.base };
   }
 
-  function endpoint() {
-    var b = String(CFG.base || '').trim().replace(/\/+$/, '');
-    if (!b) b = 'https://api.deepseek.com';
-    if (/\/chat\/completions$/.test(b)) return b;
-    return b + '/chat/completions';
-  }
-
+  function endpoint() { return '/api/ai/chat'; }
   function errOf(code, msg) { var e = new Error(msg); e.code = code; return e; }
 
   function chat(messages, opt) {
@@ -91,17 +85,18 @@
   }
 
   /* 题材解读：只允许基于给定的量价事件与统计写作 */
-  function narrate(payload) {
+  async function narrate(payload) {
     var p = payload || {};
+    const evidence = await TR.context(p.name);
     var events = (p.events || []).map(function (e) {
       return { d: e.d, tag: e.tag, note: e.note, chg: +(+e.chg || 0).toFixed(2), volRatio: +(+e.vr || 0).toFixed(2) };
     });
-    var sys = '你是A股题材量化研究员。你只能依据用户给出的 K 线量价事件与统计写作，严禁编造新闻、政策、公告、公司或个股信息，' +
+    var sys = '你是A股题材量化研究员。依据给出的量价事件、妙想资料与财联社电报写作，新闻日期晚于事件时不能作为当时成因，严禁编造新闻、政策、公告、公司或个股信息，' +
       '也不要给出买卖建议。语气克制、具体，多用数字。输出严格的 JSON 对象：' +
       '{"summary":"一句话总结该题材的发酵过程（≤60字）","lines":[{"d":"YYYY-MM-DD","text":"对应事件的解读（≤42字）"}]}。' +
       'lines 必须与输入事件一一对应，顺序一致，d 使用输入里的日期。';
     var user = JSON.stringify({
-      theme: p.name, stage: p.stage, stats: p.stats,
+      evidence: evidence, theme: p.name, stage: p.stage, stats: p.stats,
       events: events,
       localNarration: (p.lines || []).map(function (l) { return l.text; })
     });
@@ -126,7 +121,7 @@
       '约束：chgMin/chgMax 在 -10~10，volRatio 在 0~5，aboveMA 只能是 0/5/10/20/60，event 只能是 ""/ignite/gap/high/accel/climax/stall/break/pull/ebb，' +
       'hold 1~20，stop 1~20，take 1~40。给出 3 条差异明显的策略，不要重复同一逻辑，不要输出任何解释文字。';
     var user = JSON.stringify({
-      theme: p.name || '多题材池',
+      evidence: evidence, theme: p.name || '多题材池',
       stage: p.stage,
       stats: p.stats,
       eventStats: p.eventStats,

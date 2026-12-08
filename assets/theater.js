@@ -5,7 +5,7 @@
   var TR = global.TR;
 
   var st = {
-    board: null, candles: [], ev: null, chart: null, timer: null,
+    board: null, candles: [], ev: null, chart: null, timer: null, ro: null,
     idx: 0, start: 0, end: 0, from: 0, playing: false, speed: 1,
     ai: null, aiLines: null, booted: false, boards: [], loadedCode: '', dmN: 0,
     dates: []
@@ -94,6 +94,8 @@
     });
   }
 
+  function lightTheme() { return document.documentElement.dataset.theme === 'light'; }
+
   function revealedMarkers(cursor) {
     if (!st.ev) return [];
     /* 只标注当前可见窗口内的事件，避免把整段历史事件都丢给 ECharts */
@@ -103,9 +105,9 @@
         name: e.tag,
         coord: [d.slice(4, 6) + '/' + d.slice(6, 8), st.candles[e.i].h],
         value: e.tag,
-        symbol: 'pin', symbolSize: 30,
-        itemStyle: { color: e.color, borderColor: 'rgba(5,7,15,.9)', borderWidth: 1 },
-        label: { color: '#04121a', fontSize: 8, fontWeight: 700, formatter: '{b}' }
+        symbol: lightTheme() ? 'circle' : 'pin', symbolSize: lightTheme() ? 5 : 30,
+        itemStyle: { color: lightTheme() ? '#a4acb7' : e.color, borderColor: lightTheme() ? '#f7f8f8' : 'rgba(5,7,15,.9)', borderWidth: 1 },
+        label: { position: lightTheme() ? 'top' : 'inside', color: lightTheme() ? '#65737c' : '#04121a', fontSize: 8, fontWeight: lightTheme() ? 500 : 700, formatter: '{b}' }
       };
     });
   }
@@ -209,9 +211,23 @@
     var ohlc = arr.map(function (x) { return [x.o, x.c, x.l, x.h]; });
     var vols = arr.map(function (x) {
       var up = x.c >= x.o;
-      return { value: x.v || 0, itemStyle: { color: up ? 'rgba(255,59,92,.55)' : 'rgba(31,214,162,.5)' } };
+      return { value: x.v || 0, itemStyle: { color: lightTheme() ? (up ? '#dfb6bc' : '#accfc2') : (up ? 'rgba(255,59,92,.55)' : 'rgba(31,214,162,.5)') } };
     });
     var chart = echarts.init(host, null, { renderer: 'canvas' });
+    if (typeof ResizeObserver !== 'undefined') {
+      if (st.ro) { try { st.ro.disconnect(); } catch (e) {} }
+      st.ro = new ResizeObserver(function () {
+        if (st.chart && host.clientWidth > 40) {
+          try { st.chart.resize(); } catch (e) {}
+        }
+      });
+      st.ro.observe(host);
+    }
+    requestAnimationFrame(function () {
+      if (st.chart && host.clientWidth > 40) {
+        try { st.chart.resize(); } catch (e) {}
+      }
+    });
     chart.setOption({
       animation: true,
       animationDuration: 260,
@@ -249,7 +265,7 @@
       series: [
         {
           name: 'K线', type: 'candlestick', data: ohlc, xAxisIndex: 0, yAxisIndex: 0,
-          itemStyle: { color: '#ff3b5c', color0: '#1fd6a2', borderColor: '#ff3b5c', borderColor0: '#1fd6a2' },
+          itemStyle: { color: lightTheme() ? '#c47783' : '#ff3b5c', color0: lightTheme() ? '#6eaa94' : '#1fd6a2', borderColor: lightTheme() ? '#b66975' : '#ff3b5c', borderColor0: lightTheme() ? '#57967f' : '#1fd6a2' },
           markPoint: { data: [], symbolOffset: [0, -4], animation: false },
           markLine: { data: [], animation: false }
         },
@@ -391,7 +407,9 @@
     if (state && state.boards && state.boards.length) fillChips(state.boards);
     if (!st.board) { if (state && state.boards.length) load(state.boards[0]); return; }
     if (st.loadedCode !== st.board.code) return; /* 正在载入新题材，等 load 完成后自行播放 */
-    if (st.chart) { try { st.chart.resize(); } catch (e) {} }
+    requestAnimationFrame(function () {
+      if (st.chart) { try { st.chart.resize(); } catch (e) {} }
+    });
     if (!st.playing && st.idx < st.end) play();
   }
 
@@ -400,6 +418,10 @@
     if (st.chart) { try { st.chart.dispose(); } catch (e) {} st.chart = null; }
     st.booted = false;
   }
+
+  document.addEventListener('radar-theme-change', function () {
+    if (st.chart && st.ev) { buildChart(st.ev); update(st.idx); }
+  });
 
   TR.theater = { boot: boot, show: show, open: load, destroy: destroy, state: st };
 })(window);

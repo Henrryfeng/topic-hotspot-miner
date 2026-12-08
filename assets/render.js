@@ -49,26 +49,29 @@
 
   /* ---------- 指数条 ---------- */
   function indices(list) {
-    var wrap = document.getElementById('idxStrip');
-    if (!wrap) return;
+    var wraps = document.querySelectorAll('.idx-strip');
+    if (!wraps || !wraps.length) return;
+    var html;
     if (!list || !list.length) {
-      wrap.innerHTML = ['上证', '深成', '创业板'].map(function (n) {
+      html = ['上证', '深成', '创业板'].map(function (n) {
         return '<div class="idx"><span>' + n + '</span><b>--</b></div>';
       }).join('');
-      return;
+    } else {
+      html = list.map(function (d) {
+        var name = String(d.name || '').replace('指数', '').replace('证成', '成').replace('创业板指', '创业板');
+        return '<div class="idx"><span>' + esc(name) + '</span><b class="' + cls(d.chg) + '">' +
+          (d.price ? d.price.toFixed(2) : '--') + '</b><i class="' + cls(d.chg) + '">' + fmt().pct(d.chg) + '</i></div>';
+      }).join('');
     }
-    wrap.innerHTML = list.map(function (d) {
-      var name = String(d.name || '').replace('指数', '').replace('证成', '成').replace('创业板指', '创业板');
-      return '<div class="idx"><span>' + esc(name) + '</span><b class="' + cls(d.chg) + '">' +
-        (d.price ? d.price.toFixed(2) : '--') + '</b><i class="' + cls(d.chg) + '">' + fmt().pct(d.chg) + '</i></div>';
-    }).join('');
+    Array.prototype.forEach.call(wraps, function (wrap) { wrap.innerHTML = html; });
   }
 
   /* ---------- 情绪温度 ---------- */
   function hero(boards, live) {
-    var upCount = boards.filter(function (b) { return b.chg > 0; }).length;
-    var upRatio = boards.length ? upCount / boards.length * 100 : 0;
-    var avg = boards.length ? boards.reduce(function (s, b) { return s + b.chg; }, 0) / boards.length : 0;
+    var vis = global.TR.includeBoard ? boards.filter(function (b) { return global.TR.includeBoard(b.name); }) : boards;
+    var upCount = vis.filter(function (b) { return b.chg > 0; }).length;
+    var upRatio = vis.length ? upCount / vis.length * 100 : 0;
+    var avg = vis.length ? vis.reduce(function (s, b) { return s + b.chg; }, 0) / vis.length : 0;
     var temp = Math.max(0, Math.min(100, 18 + upRatio * 0.62 + avg * 6.2));
 
     var tempVal = document.getElementById('tempVal');
@@ -84,23 +87,23 @@
       tempFill.style.transform = 'translateX(-50%)';
     }
 
-    var seed = boards.filter(function (b) { return b.phase === 'seed'; }).length;
-    var res = boards.filter(function (b) { return b.phase === 'res'; }).length;
-    var risk = boards.filter(function (b) { return b.phase === 'risk'; }).length;
-    countUp(document.getElementById('statAll'), boards.length, { dur: 780 });
+    var seed = vis.filter(function (b) { return b.phase === 'seed'; }).length;
+    var res = vis.filter(function (b) { return b.phase === 'res'; }).length;
+    var risk = vis.filter(function (b) { return b.phase === 'risk'; }).length;
+    countUp(document.getElementById('statAll'), vis.length, { dur: 780 });
     countUp(document.getElementById('statDeep'), seed + res, { dur: 780 });
     countUp(document.getElementById('statSeed'), seed, { dur: 880 });
     countUp(document.getElementById('statRisk'), risk, { dur: 880 });
 
-    var hotFund = boards.slice().sort(function (a, b) { return b.main - a.main; })[0];
-    var hottest = boards.slice().sort(function (a, b) { return b.heat - a.heat; })[0];
-    var gapTop = boards.slice().sort(function (a, b) { return b.gap - a.gap; })[0];
-    var text = '全市场 <b>' + boards.length + '</b> 个概念中 <b>' + upCount + '</b> 个上涨，平均涨幅 <b>' +
+    var hotFund = vis.slice().sort(function (a, b) { return b.main - a.main; })[0];
+    var hottest = vis.slice().sort(function (a, b) { return b.heat - a.heat; })[0];
+    var gapTop = vis.slice().sort(function (a, b) { return b.gap - a.gap; })[0];
+    var text = '全市场 <b>' + vis.length + '</b> 个板块中 <b>' + upCount + '</b> 个上涨，平均涨幅 <b>' +
       fmt().pct(avg) + '</b>。';
     if (hotFund) text += '主力净流入居前的是 <b>' + esc(hotFund.name) + '</b>（' + fmt().money(hotFund.main) + '）。';
     if (hottest) text += '热度极值出现在 <b>' + esc(hottest.name) + '</b>（' + Math.round(hottest.heat) + ' 分）。';
     if (gapTop) text += '差额最大的是 <b>' + esc(gapTop.name) + '</b>（' + (gapTop.gap > 0 ? '+' : '') + Math.round(gapTop.gap) + ' 分），资金领先价格。';
-    if (!live) text += ' <b class="c-amber">当前为离线示例快照，非实盘行情。</b>';
+    if (!live) text += ' <b class="c-amber">当前行情源不可用。</b>';
     var box = document.getElementById('marketVerdict');
     if (box) box.innerHTML = text;
 
@@ -115,8 +118,9 @@
 
   /* ---------- 筛选与排序 ---------- */
   function filters(state) {
-    var counts = { all: state.boards.length, seed: 0, res: 0, risk: 0, watch: 0 };
-    state.boards.forEach(function (b) { counts[b.phase] = (counts[b.phase] || 0) + 1; });
+    var vis = global.TR.includeBoard ? state.boards.filter(function (b) { return global.TR.includeBoard(b.name); }) : state.boards;
+    var counts = { all: vis.length, seed: 0, res: 0, risk: 0, watch: 0 };
+    vis.forEach(function (b) { counts[b.phase] = (counts[b.phase] || 0) + 1; });
     var items = [['all', '全部'], ['seed', '待引爆'], ['res', '主攻'], ['risk', '高位'], ['watch', '观察']];
     var wrap = document.getElementById('filters');
     if (!wrap) return;
@@ -164,7 +168,7 @@
           '<div class="bar dim" style="margin-top:4px"><i style="width:' + Math.min(100, Math.max(2, b.heat)) + '%"></i></div>' +
         '</div>' +
       '</div>' +
-      '<div class="spark" data-spark="' + esc(b.code) + '">' + svg + '</div>' +
+      '<p class="note">上涨 '+b.up+' / 下跌 '+b.down+' · 强弱 Z '+esc(b.strength)+' · 毛流入/出未披露</p>' + (global.TR.labels?.[b.name] ? '<p>'+esc(global.TR.labels[b.name].time.slice(0,10)+" · "+global.TR.labels[b.name].text)+'</p>' : '') +
       '<div class="metrics">' +
         '<div><b>' + f.money(b.amount) + '</b><span>成交额</span></div>' +
         '<div><b class="' + cls(b.main) + '">' + f.money(b.main) + '</b><span>主力净额</span></div>' +
@@ -224,10 +228,16 @@
         Math.max(2, Math.min(100, r[1])) + '%"></i></div><b>' + Math.round(r[1]) + '</b></div>';
     }).join('');
 
-    var scen = b.scenarios.map(function (s) {
+    var scens = (b.scenarios || []).slice();
+    var probs = scens.map(function (s) { return Math.round(s.p); });
+    if (probs.length === 3) {
+      probs[2] = Math.max(0, 100 - probs[0] - probs[1]);
+    }
+    var scen = scens.map(function (s, idx) {
+      var p = probs[idx] != null ? probs[idx] : Math.round(s.p);
       var color = s.k === '乐观' ? 'linear-gradient(90deg,#ffd76a,#ffb020)' : s.k === '中性' ? 'linear-gradient(90deg,#00e5ff,#8a5bff)' : 'linear-gradient(90deg,#ff3b5c,#ff2fd6)';
-      return '<div class="scen-row"><span>' + s.k + '</span><div class="track"><i style="width:' + s.p.toFixed(0) +
-        '%;background:' + color + '"></i></div><b>' + s.p.toFixed(0) + '% · ' + s.s + '</b></div>';
+      return '<div class="scen-row"><span>' + s.k + '</span><div class="track"><i style="width:' + p +
+        '%;background:' + color + '"></i></div><b>' + p + '% · ' + s.s + '</b></div>';
     }).join('');
 
     var risks = b.risks.map(function (r) {
@@ -238,7 +248,7 @@
       '<div class="d-head"><div class="d-title"><h3>' + esc(b.name) + '</h3>' +
         '<div class="sub"><span>' + esc(b.code) + '</span><span>板块点位 ' + (b.price ? b.price.toFixed(2) : '--') + '</span>' +
         '<span class="' + cls(b.chg) + '">' + f.pct(b.chg) + '</span>' +
-        '<span>' + (opts.live ? '东方财富实时' : '离线示例快照') + '</span></div></div>' +
+        '<span>' + (opts.live ? esc(global.TR.quoteMeta?.status || '东方财富') : '行情暂不可用') + '</span></div></div>' +
         '<button class="close-btn" aria-label="关闭"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
       '<div class="d-score">' +
         '<div class="box hl"><b data-to="' + b.score + '">0</b><span>综合评分</span></div>' +
@@ -268,8 +278,8 @@
         (trend ? global.TR.charts.spark(trend.slice(-240), global.TR.charts.colors[b.phase]) : '<span class="note">分时载入中…</span>') +
       '</div></div>' +
       '<div class="d-sec"><h4>情景推演<span>主观概率，仅供参考</span></h4><div class="scen">' + scen + '</div></div>' +
-      '<div class="d-sec"><h4>成分股<span>按涨幅排序</span></h4><div id="dMembers">' +
-        (opts.live ? '<span class="note">成分股载入中…</span>' : '<span class="note">离线示例模式不含成分股明细</span>') +
+      '<div class="d-sec"><h4>成分股<span>主力净流入 Top10</span></h4><div id="dMembers">' +
+        (opts.live ? '<span class="note">成分股载入中…</span>' : '<span class="note">暂无成分股明细</span>') +
       '</div></div>' +
       '<div class="d-sec"><h4>风险与结构</h4><div class="risk-list">' + risks + '</div></div>' +
       '<div class="d-sec"><h4>信号确认清单</h4><div class="checklist">' +
@@ -287,6 +297,7 @@
       countUp(el, to, { from: 0, dur: 700, pre: el.dataset.sign && to > 0 ? '+' : '' });
     });
 
+    if (global.TR.attachBoard) global.TR.attachBoard(sheet,b);
     loadKline(b, cfg.kperiod);
     var kSeg = sheet.querySelector('#kSeg');
     if (kSeg) kSeg.addEventListener('click', function (e) {
@@ -298,28 +309,19 @@
     });
 
     if (opts.live) {
-      if (!b.trend) {
-        global.TR.data.fetchTrend(b.code).then(function (closes) {
-          b.trend = closes;
-          var box = document.getElementById('dTrend');
-          if (box) box.innerHTML = global.TR.charts.spark(closes.slice(-240), global.TR.charts.colors[b.phase]);
-        }).catch(function () {
-          var box = document.getElementById('dTrend');
-          if (box) box.innerHTML = '<span class="note">分时数据暂不可用</span>';
-        });
-      }
-      global.TR.data.fetchMembers(b.code, 6).then(function (list2) {
-        var box = document.getElementById('dMembers');
+      const memberBox = sheet.querySelector('#dMembers');
+      global.TR.data.fetchMembers(b.code, 10).then(function (list2) {
+        var box = memberBox && memberBox.isConnected ? memberBox : null;
         if (!box) return;
         if (!list2.length) { box.innerHTML = '<span class="note">暂无成分股数据</span>'; return; }
         box.innerHTML = '<table class="tbl"><thead><tr><th>名称</th><th>涨跌</th><th>主力净额</th></tr></thead><tbody>' +
           list2.map(function (s) {
-            return '<tr><td class="nm">' + esc(s.name) + '<span class="card-code">' + esc(s.code) + '</span></td>' +
+            return '<tr><td class="nm">' + global.TR.stockButtons(s.code,s.name,b.name) + '<span class="card-code">' + esc(s.code) + '</span></td>' +
               '<td class="' + cls(s.chg) + '">' + f.pct(s.chg) + '</td>' +
               '<td class="' + cls(s.main) + '">' + f.money(s.main) + '</td></tr>';
           }).join('') + '</tbody></table>';
       }).catch(function () {
-        var box = document.getElementById('dMembers');
+        var box = memberBox && memberBox.isConnected ? memberBox : null;
         if (box) box.innerHTML = '<span class="note">成分股接口暂不可用</span>';
       });
     }
@@ -354,7 +356,7 @@
         if (!kChart) { target.innerHTML = '<div class="k-load">图表初始化失败</div>'; return; }
         var m = document.getElementById('kMsg');
         if (m) {
-          var tn = cs.thsName && cs.thsName !== b.name ? ' · 匹配板块「' + cs.thsName + '」' : '';
+          var tn = cs.thsName && cs.thsName !== b.name ? ' · 匹配同花顺板块「' + cs.thsName + '」' : ' · 同花顺板块指数口径';
           m.innerHTML = cs.length + ' 根 K 线' + tn + ' · 双指可缩放';
         }
       });

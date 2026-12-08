@@ -1,17 +1,10 @@
-/* 数据层：概念板块行情（东方财富 JSONP）+ 离线示例快照 + 评分模型 */
+/* 本机行情服务与题材评分模型 */
 (function (global) {
   'use strict';
   global.TR = global.TR || {};
 
-  var LIST_API = 'https://push2.eastmoney.com/api/qt/clist/get';
-  var ULIST_API = 'https://push2.eastmoney.com/api/qt/ulist.np/get';
-  var KLINE_API = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
-  var TREND_API = 'https://push2.eastmoney.com/api/qt/stock/trends2/get';
-  var THS_LINE = 'https://d.10jqka.com.cn/v6/line/bk_';
 
-  var seq = 0;
   var cache = { kline: {}, members: {} };
-  var klineDown = false;
   var pendingK = {};
 
   /* ---------- 自定义配置（权重 / 阈值 / K线周期 / 动效） ---------- */
@@ -44,23 +37,6 @@
   }
 
   /* ---------- 基础工具 ---------- */
-  function jsonp(url, query, timeout) {
-    return new Promise(function (resolve, reject) {
-      var name = '__trcb' + (++seq);
-      var script = document.createElement('script');
-      var timer = setTimeout(function () { done(); reject(new Error('timeout')); }, timeout || 8000);
-      function done() {
-        clearTimeout(timer);
-        try { delete global[name]; } catch (e) { global[name] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-      global[name] = function (data) { done(); resolve(data); };
-      script.onerror = function () { done(); reject(new Error('network')); };
-      script.src = url + '?' + query + '&cb=' + name;
-      document.head.appendChild(script);
-    });
-  }
-
   function num(v) { var n = parseFloat(v); return isFinite(n) ? n : 0; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
@@ -167,7 +143,7 @@
   function fromEastmoney(d) {
     return {
       code: String(d.f12 || ''), name: String(d.f14 || ''),
-      price: num(d.f2), chg: num(d.f3), chg5: num(d.f109), chg60: num(d.f24),
+      quoteTime: Number(d.f124) || 0, price: num(d.f2), chg: num(d.f3), chg5: num(d.f109), chg60: num(d.f24),
       amount: num(d.f6), turnover: num(d.f8), mcap: num(d.f20),
       main: num(d.f62), superLarge: num(d.f66),
       main5: num(d.f164), main5Ratio: num(d.f165),
@@ -177,62 +153,22 @@
     };
   }
 
-  function fetchBoards() {
-    var q = 'pn=1&pz=500&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:3' +
-      '&fields=f2,f3,f6,f8,f12,f14,f20,f24,f62,f66,f104,f105,f109,f128,f136,f164,f165,f166,f167';
-    return jsonp(LIST_API, q, 8000).then(function (res) {
-      var rows = res && res.data && res.data.diff;
-      if (!rows) throw new Error('empty');
-      var arr = Array.isArray(rows) ? rows : Object.keys(rows).map(function (k) { return rows[k]; });
-      if (!arr.length) throw new Error('empty');
-      return decorate(arr.map(fromEastmoney));
-    });
+  async function local(path, params) {
+    const r=await fetch('/api/'+path+'?'+new URLSearchParams(params || {}));
+    const j=await r.json();
+    if (!r.ok || j.data==null) throw Error(j.error || j.status || '数据暂不可用');
+    return j;
   }
-
-  function fetchIndices() {
-    var q = 'fltt=2&invt=2&fields=f2,f3,f4,f12,f14&secids=1.000001,0.399001,0.399006';
-    return jsonp(ULIST_API, q, 6000).then(function (res) {
-      var rows = res && res.data && res.data.diff;
-      if (!rows) throw new Error('empty');
-      var arr = Array.isArray(rows) ? rows : Object.keys(rows).map(function (k) { return rows[k]; });
-      return arr.map(function (d) {
-        return { name: String(d.f14 || ''), price: num(d.f2), chg: num(d.f3) };
-      });
-    });
+  async function fetchBoards() {
+    const j=await local('boards',{kind:TR.kind || 'concept'});
+    TR.quoteMeta=j;
+    return decorate(j.data.map(d=>Object.assign(fromEastmoney(d),{strength:d.strength})));
   }
-
-  function fetchKline(code, lmt) {
-    if (cache.kline[code]) return Promise.resolve(cache.kline[code]);
-    if (klineDown) return Promise.reject(new Error('kline-unavailable'));
-    var q = 'secid=90.' + code + '&klt=101&fqt=1&lmt=' + (lmt || 40) +
-      '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58';
-    return jsonp(KLINE_API, q, 6000).then(function (res) {
-      var kl = (res && res.data && res.data.klines) || [];
-      if (!kl.length) { klineDown = true; throw new Error('kline-empty'); }
-      var closes = kl.map(function (line) { return num(String(line).split(',')[2]); });
-      cache.kline[code] = closes;
-      return closes;
-    }).catch(function (err) {
-      klineDown = true;
-      throw err;
-    });
+  async function fetchIndices() {
+    return (await local('indices')).data.map(d=>({name:d.f14,price:d.f2,chg:d.f3}));
   }
-
-  /* 当日分时（1 分钟收盘价），日线接口不可用时的走势替代 */
-  function fetchTrend(code) {
-    var key = 'trend_' + code;
-    if (cache.kline[key]) return Promise.resolve(cache.kline[key]);
-    var q = 'secid=90.' + code + '&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56,f57&ndays=1&iscr=0';
-    return jsonp(TREND_API, q, 6000).then(function (res) {
-      var arr = (res && res.data && res.data.trends) || [];
-      var closes = arr.map(function (line) { return num(String(line).split(',')[2]); }).filter(function (v) { return v > 0; });
-      if (closes.length < 2) throw new Error('trend-empty');
-      cache.kline[key] = closes;
-      return closes;
-    });
-  }
-
-  /* ---------- 同花顺概念板块 K 线（日 01 / 周 11 / 月 21） ---------- */
+  async function fetchKline(code,lmt) {return (await local('kline',{code})).data.slice(-(lmt || 40)).map(x=>Number(x.split(',')[2]));}
+  async function fetchTrend(code) {return (await local('trend',{code})).data.map(x=>Number(x.split(',')[2]));}
   var thsIdx = null;
 
   function normName(s) {
@@ -278,27 +214,7 @@
 
   /* 同花顺固定回调名 quotebridge_v6_line_bk_{code}_{period}_{range}
      range: last = 当年近月，all = 全部历史（约 900+ 根日线），2025 = 指定年份 */
-  function thsJsonp(code, period, timeout, range) {
-    range = range || 'last';
-    return new Promise(function (resolve, reject) {
-      var cb = 'quotebridge_v6_line_bk_' + code + '_' + period + '_' + range;
-      var script = document.createElement('script');
-      var timer = setTimeout(function () { done(); reject(new Error('timeout')); }, timeout || 8000);
-      function done() {
-        clearTimeout(timer);
-        try { delete global[cb]; } catch (e) { global[cb] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      }
-      global[cb] = function (d) { done(); resolve(d); };
-      script.onerror = function () { done(); reject(new Error('network')); };
-      script.src = THS_LINE + code + '/' + period + '/' + range + '.js?_=' + (++seq);
-      document.head.appendChild(script);
-    });
-  }
-
-  /* 解析同花顺 K 线返回：
-     - all.js 为压缩格式 price(每根4个整数：最低、开盘-最低、最高-最低、收盘-最低，均需 / priceFactor)
-     - last.js / 旧格式为 data(日期,开,高,低,收,量,额 以 ; 分隔) */
+  async function thsJsonp(code,period,timeout,span) {return (await local('ths',{code,period,span})).data;}
   function parseThs(res) {
     res = res || {};
     var out = [];
@@ -368,88 +284,8 @@
     return pendingK[key];
   }
 
-  function fetchMembers(code, limit) {
-    var key = code + '_' + limit;
-    if (cache.members[key]) return Promise.resolve(cache.members[key]);
-    var q = 'pn=1&pz=' + (limit || 6) + '&po=1&np=1&fltt=2&invt=2&fid=f3&fs=b:' + code + '+f:!50' +
-      '&fields=f2,f3,f6,f12,f14,f62';
-    return jsonp(LIST_API, q, 8000).then(function (res) {
-      var rows = res && res.data && res.data.diff;
-      if (!rows) return [];
-      var arr = Array.isArray(rows) ? rows : Object.keys(rows).map(function (k) { return rows[k]; });
-      var list = arr.map(function (d) {
-        return { code: String(d.f12 || ''), name: String(d.f14 || ''), price: num(d.f2), chg: num(d.f3), amount: num(d.f6), main: num(d.f62) };
-      });
-      cache.members[key] = list;
-      return list;
-    });
-  }
-
-  /* ---------- 示例快照（接口不可用时兜底，明确标注非实盘） ---------- */
-  var SAMPLE_NAMES = ['存储芯片', '人形机器人', '算力租赁', '固态电池', '低空经济', 'AI眼镜', '车路云', '华为链',
-    'CPO概念', '液冷服务器', '半导体设备', '稀土永磁', '军工电子', '卫星互联网', '可控核聚变', '光刻胶',
-    '创新药', '脑机接口', '合成生物', '减肥药', '宠物经济', '免税概念', '旅游酒店', '航运港口',
-    '有色铜', '黄金珠宝', '电力设备', '虚拟电厂', '储能', '氢能源', '减速器', '灵巧手',
-    '工业母机', '数据要素', '东数西算', '跨境支付', '数字人民币', '游戏', '影视院线', 'IP经济',
-    '微短剧', '券商', '保险', '房地产', '水泥建材', '钢铁', '煤炭', '油气开采',
-    '农产品', '化工原料', '汽车零部件', '智能驾驶', '充电桩', '光伏', '风电', '特高压',
-    '核电', '水利建设', '城中村改造', 'PEEK材料'];
-
-  function mulberry32(a) {
-    return function () {
-      a |= 0; a = a + 0x6D2B79F5 | 0;
-      var t = Math.imul(a ^ a >>> 15, 1 | a);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
-  }
-
-  function sampleBoards() {
-    var rnd = mulberry32(20261128);
-    return SAMPLE_NAMES.map(function (name, i) {
-      var chg = (rnd() - 0.44) * 7;
-      var amount = 3e9 + rnd() * 4.4e10;
-      var main = (rnd() - 0.5) * amount * 0.32;
-      var series = [], base = 900 + rnd() * 700;
-      for (var d = 0; d < 120; d++) { base *= 1 + (rnd() - 0.488) * 0.022; series.push(+base.toFixed(2)); }
-      var mainRatio = amount > 0 ? main / amount * 100 : 0;
-      return {
-        code: 'BK' + (1001 + i * 7), name: name,
-        price: +base.toFixed(2), chg: +chg.toFixed(2),
-        chg5: +(chg * 1.6 + (rnd() - 0.5) * 6).toFixed(2),
-        chg60: +((rnd() - 0.45) * 40).toFixed(2),
-        amount: amount, turnover: 0.8 + rnd() * 9, mcap: amount * (18 + rnd() * 30),
-        main: main, superLarge: main * 0.62,
-        main5: main * (2.2 + rnd() * 1.8), main5Ratio: mainRatio * (1.8 + rnd() * 1.6),
-        up: Math.round(rnd() * 60) + 15, down: Math.round(rnd() * 45) + 8,
-        leadName: '', leadChg: 0, trend: series, live: false
-      };
-    });
-  }
-
-  function sampleIndices(boards) {
-    var avg = boards.reduce(function (s, b) { return s + b.chg; }, 0) / boards.length;
-    return [
-      { name: '上证指数', price: 3312 + avg * 6, chg: +(avg * 0.55).toFixed(2) },
-      { name: '深证成指', price: 10480 + avg * 18, chg: +(avg * 0.78).toFixed(2) },
-      { name: '创业板指', price: 2186 + avg * 9, chg: +(avg * 1.05).toFixed(2) }
-    ];
-  }
-
-  /* ---------- 对外入口 ---------- */
-  function load() {
-    return fetchBoards().then(function (boards) {
-      return fetchIndices().then(function (indices) {
-        return { boards: boards, indices: indices, live: true };
-      }).catch(function () {
-        return { boards: boards, indices: [], live: true };
-      });
-    }).catch(function () {
-      var boards = decorate(sampleBoards());
-      return { boards: boards, indices: sampleIndices(boards), live: false };
-    });
-  }
-
+  async function fetchMembers(code){return (await local('members',{code})).data.map(d=>({code:d.f12,name:d.f14,chg:d.f3,main:d.f62,amount:d.f6,price:d.f2}));}
+  async function load(){const [boards,indices]=await Promise.all([fetchBoards(),fetchIndices().catch(()=>[])]);return {boards,indices,live:true};}
   global.TR.data = {
     load: load,
     fetchKline: fetchKline,

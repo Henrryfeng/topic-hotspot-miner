@@ -15,7 +15,7 @@
     return !(cfg && cfg.motion === 0);
   }
 
-  var st = { scanning: false, pct: 0, lastAt: 0, boards: [], booted: false };
+  var st = { scanning: false, pct: 0, lastAt: 0, boards: [] };
 
   /* ---------- 终端日志流（全宽横向电报） ---------- */
   var TERM_MAX = 70;
@@ -379,27 +379,9 @@
     }, 5000);
   }
 
-  /* ---------- 启动动画 ---------- */
   function boot() {
     playThink();
     startOpp();
-    var el = $('boot');
-    if (!el || st.booted) return;
-    st.booted = true;
-    var bar = $('bootBar'), txt = $('bootTxt');
-    var msgs = ['初始化题材扫描引擎…', '加载概念板块快照…', '构建量价事件特征…', '准备 AI 推演通道…'];
-    var t0 = Date.now(), dur = 1500;
-    function frame() {
-      var p = Math.min(1, (Date.now() - t0) / dur);
-      if (bar) bar.style.width = (p * 100) + '%';
-      if (txt) txt.textContent = msgs[Math.min(3, Math.floor(p * 4))];
-      if (p < 1) requestAnimationFrame(frame);
-      else if (motionOn()) {
-        el.classList.add('done');
-        setTimeout(function () { el.style.display = 'none'; }, 520);
-      } else { el.style.display = 'none'; }
-    }
-    requestAnimationFrame(frame);
   }
 
   function bind() {
